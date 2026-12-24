@@ -8,7 +8,7 @@ Crawls every page, clicks every safe button, fuzzes every form, and reports cras
 console errors, failing API calls, accessibility and mobile-layout bugs, each with a screenshot, exact
 repro steps and a **Playwright regression test that fails until the bug is fixed**.
 
-[![CI](https://github.com/OWNER/qa-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/qa-anything/actions)
+[![CI](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/qa-anything/actions)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 ```bash

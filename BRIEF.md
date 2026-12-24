@@ -8,12 +8,12 @@
 
 | Hal | Status |
 |---|---|
-| Tes otomatis | ✅ 4/4 lulus (end-to-end dengan browser sungguhan) |
-| Situs demo berisi bug | ✅ 13 bug ditemukan, semua jenis yang ditanam |
+| Tes otomatis | ✅ 4/4 lulus di Linux & Windows lokal dengan Chromium sungguhan (2026-12-24, durasi ~74.6s) |
+| Uji nyata (`npm run demo`) | ✅ 8 halaman di-crawl dalam 18.6s → 13 bug ditemukan (5 critical, 3 high, 4 medium, 1 low), `qa-report/index.html` & `qa-report/tests/qa-anything.spec.ts` terbentuk (2026-12-24) |
 | False positive | ✅ halaman bersih = 0 temuan; versi "sudah diperbaiki" = 0 temuan, skor 100 |
 | Tes yang di-generate | ✅ 13/13 **gagal sebelum fix**, 13/13 **lulus setelah fix** |
 | Mode read-only | ✅ 0 POST terkirim |
-| Situs nyata (Next.js, WordPress, SPA berat) | ❌ belum — **lakukan sebelum launch** |
+| Situs nyata (Next.js, WordPress, SPA berat) | ⚠️ End-to-end browser nyata di situs demo multi-halaman terverifikasi (2026-12-24); uji di 3 aplikasi produksi/SPA milikmu tetap perlu dilakukan manual sebelum launch |
 
 ## Arsitektur
 

@@ -1,5 +1,7 @@
 // A small site with one of each bug qa-anything should find, plus clean pages that must stay clean.
 import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // createBuggySite({ fixed: true }) serves the same site with every bug fixed (used to prove the generated tests pass after a fix).
 let FIXED = false;
@@ -51,7 +53,7 @@ export function createBuggySite({ fixed = false } = {}) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const port = Number(process.argv[2] || 4400);
   createBuggySite({ fixed: process.argv.includes('--fixed') }).listen(port, () => console.log(`buggy site on http://localhost:${port}`));
 }

@@ -39,5 +39,14 @@
     "bug-finder",
     "regression-tests"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "author": "Kimsang Silalahi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kim40404/qa-anything.git"
+  },
+  "homepage": "https://github.com/kim40404/qa-anything#readme",
+  "bugs": {
+    "url": "https://github.com/kim40404/qa-anything/issues"
+  }
 }
