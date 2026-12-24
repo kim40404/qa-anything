@@ -1,0 +1,43 @@
+{
+  "name": "qa-anything",
+  "version": "0.1.0",
+  "description": "An agent that tries to break your web app: crawls, clicks, fuzzes forms, finds XSS, crashes, broken links and a11y bugs, then gives you screenshots and Playwright regression tests for every bug.",
+  "type": "module",
+  "bin": {
+    "qa-anything": "bin/qa-anything.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node fixtures/demo.mjs"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "playwright": "^1.63.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  },
+  "keywords": [
+    "qa",
+    "testing",
+    "playwright",
+    "e2e",
+    "fuzzing",
+    "xss",
+    "accessibility",
+    "claude-code",
+    "agent",
+    "bug-finder",
+    "regression-tests"
+  ],
+  "license": "MIT"
+}
