@@ -3,19 +3,32 @@
   "version": "0.1.0",
   "description": "An agent that tries to break your web app: crawls, clicks, fuzzes forms, finds XSS, crashes, broken links and a11y bugs, then gives you screenshots and Playwright regression tests for every bug.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "qa-anything": "bin/qa-anything.js"
   },
   "files": [
     "bin",
-    "src",
+    "dist",
     "skills",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
     "test": "node --test",
-    "demo": "node fixtures/demo.mjs"
+    "prepack": "npm run build",
+    "demo": "npm run build && node fixtures/demo.mjs"
   },
   "engines": {
     "node": ">=18.17"
@@ -24,11 +37,14 @@
     "playwright": "~1.61.1"
   },
   "devDependencies": {
-    "@playwright/test": "~1.61.1"
+    "@playwright/test": "~1.61.1",
+    "@types/node": "^18.19.80",
+    "typescript": "^5.8.3"
   },
   "keywords": [
     "qa",
     "testing",
+    "typescript",
     "playwright",
     "e2e",
     "fuzzing",

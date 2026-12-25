@@ -17,10 +17,11 @@ function spawnAsync(cmd, args, opts) {
 }
 import { fileURLToPath } from 'node:url';
 import { createBuggySite } from '../fixtures/buggy-site.mjs';
-import { runQa, isLocalHost, normalizeUrl } from '../src/qa.js';
-import { writeReports } from '../src/report.js';
-import { writeTests } from '../src/tests.js';
-import { parseArgs } from '../src/cli.js';
+import { runQa, isLocalHost, normalizeUrl } from '../dist/qa.js';
+import { writeReports } from '../dist/report.js';
+import { writeTests } from '../dist/tests.js';
+import { parseArgs } from '../dist/cli.js';
+import * as publicApi from '../dist/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'qa-anything-'));
@@ -39,6 +40,7 @@ test('helpers', () => {
   assert.equal(normalizeUrl('/a/b/#top', 'http://x.test/'), 'http://x.test/a/b');
   assert.equal(normalizeUrl('?q=1', 'http://x.test/s'), 'http://x.test/s?q=1');
   assert.deepEqual(parseArgs(['http://x', '--max-pages', '5', '--no-mobile', '-o', 'out', '--allow-mutations']), { _: ['http://x'], maxPages: '5', mobile: false, out: 'out', allowMutations: true });
+  for (const fn of ['runQa', 'auditPage', 'generatePlaywrightTests', 'writeQaReport']) assert.equal(typeof publicApi[fn], 'function', fn);
 });
 
 const EXPECTED = ['click-error', 'form-crash', 'xss', 'http-error', 'console-error', 'broken-image', 'broken-link', 'a11y-label', 'a11y-img-alt', 'seo-title', 'layout-overflow', 'seo-h1'];

@@ -1,3 +1,5 @@
 node_modules/
+dist/
 qa-report/
 test-results/
+.env

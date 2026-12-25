@@ -2,14 +2,16 @@
 
 # qa-anything
 
-**Point it at your app. It tries to break it, then hands you the proof and the tests.**
+**Autonomous Adversarial QA & Playwright Regression Test Synthesizer for Web Applications**
 
-Crawls every page, clicks every safe button, fuzzes every form, and reports crashes, XSS, broken links,
-console errors, failing API calls, accessibility and mobile-layout bugs, each with a screenshot, exact
-repro steps and a **Playwright regression test that fails until the bug is fixed**.
+Point it at any local dev server or staging URL. It crawls every reachable route, clicks safe interactive controls, bypasses client-side HTML5 constraints to fuzz forms with boundary and injection payloads, captures full-page evidence screenshots, and synthesizes **deterministic Playwright regression tests that fail while the bug exists and pass the moment you fix it**.
 
-[![CI](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/qa-anything/actions)
-![license](https://img.shields.io/badge/license-MIT-blue)
+[![CI](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20(strict)-3178C6?logo=typescript&logoColor=white)](./tsconfig.json)
+[![Engine: Playwright](https://img.shields.io/badge/Engine-Playwright%20Chromium-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518.17-339933?logo=nodedotjs&logoColor=white)](./package.json)
+[![Regression Tests](https://img.shields.io/badge/Regression%20Tests-Auto--Generated-7C3AED)](#generated-test-architecture)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 ```bash
 npx qa-anything http://localhost:3000
@@ -17,10 +19,18 @@ npx qa-anything http://localhost:3000
 
 </div>
 
-```
+<p align="center">
+  <a href="./docs/media/qa-anything-motion.mp4">
+    <img src="./docs/media/qa-anything-motion.gif" alt="qa-anything — Autonomous Web Fuzzing & Playwright Test Synthesis Walkthrough" width="100%" />
+  </a>
+  <br/>
+  <sub>▶ Autonomous crawling, form fuzzing, XSS detection & Playwright regression synthesis walkthrough — <a href="./docs/media/qa-anything-motion.mp4">watch full HD MP4</a></sub>
+</p>
+
+```text
 qa-anything → http://localhost:3000/  (reads, clicks and fuzzes forms)
 
-Score 0/100 · 13 bugs (5 critical, 3 high, 4 medium, 1 low) on 8 pages in 20.0s
+Score 0/100 · 13 bugs (5 critical, 3 high, 4 medium, 1 low) on 8 pages in 18.6s
 
   CRITICAL Clicking "Add to cart" throws an exception                                 /
   CRITICAL Form submit with 5,000-character input → HTTP 500                           /contact
@@ -40,97 +50,386 @@ Report: qa-report/index.html
 Tests:  qa-report/tests/qa-anything.spec.ts  (npx playwright test -c qa-report/tests)
 ```
 
-Try it on the included demo site with planted bugs: `npm run demo`.
-
-## What it checks
-
-| Area | Finds |
-|---|---|
-| **Security** | Reflected XSS (injects a harmless marker and checks whether it executes) · stack traces, SQL errors and debug pages shown to users |
-| **Crashes** | Uncaught exceptions on load · exceptions when clicking buttons · forms that return 5xx on empty, 5,000-char, quote/SQL/Unicode or HTML input (server-side validation is tested: browser validation is switched off) |
-| **Broken things** | Links to 4xx/5xx pages · images that do not load · API calls and resources failing with 4xx/5xx · network failures |
-| **Console** | `console.error` on load and after interactions |
-| **Accessibility** | Images without `alt` · form fields without labels · buttons and links with no accessible name · missing `<html lang>` · duplicate ids |
-| **Layout** | Horizontal overflow on desktop and on a 390px phone |
-| **SEO / basics** | Missing `<title>`, missing meta description, zero or several `<h1>` · slow pages (> 5 s) |
-
-## What you get
-
-```
-qa-report/
-├── index.html                 the report: score, every bug with screenshot, steps and a fix hint
-├── report.md                  paste into a GitHub issue or a PR
-├── report.json                machine-readable, for CI dashboards
-├── evidence/*.png             full-page screenshots at the moment of the bug
-└── tests/
-    ├── qa-anything.spec.ts    one Playwright test per bug
-    └── playwright.config.ts   QA_BASE_URL overrides the site (run them against staging)
-```
-
-**The tests are the point.** Each one reproduces a single bug and fails while it exists. Fix the bug and
-its test turns green; keep the file and the bug can never come back silently. This is tested end to end:
-on the demo site all 13 generated tests fail, and against the same site with the bugs fixed all 13 pass.
+Try it immediately against the built-in planted-bug benchmark server:
 
 ```bash
-npx playwright test -c qa-report/tests                 # all
-npx playwright test -c qa-report/tests -g "bug-004"    # one
+git clone https://github.com/kim40404/qa-anything.git
+cd qa-anything
+npm install && npx playwright install chromium
+npm run demo
+```
+
+---
+
+## Table of Contents
+
+- [Before vs. After](#before-vs-after)
+- [System Architecture](#system-architecture)
+- [7-Dimension Detection Matrix](#7-dimension-detection-matrix)
+- [Safety & Origin-Guard Model](#safety--origin-guard-model)
+- [Generated Test Architecture](#generated-test-architecture)
+- [Programmatic TypeScript API](#programmatic-typescript-api)
+- [Full CLI Reference](#full-cli-reference)
+- [Coding Agent Workflow (`SKILL.md`)](#coding-agent-workflow-skillmd)
+- [GitHub Actions CI Quality-Gate Recipe](#github-actions-ci-quality-gate-recipe)
+- [Development & Verification](#development--verification)
+- [Roadmap](#roadmap)
+- [License](#license)
+
+---
+
+## Before vs. After
+
+Most teams ship web releases after clicking the happy path on a desktop monitor. Edge-case server crashes, reflected script injection, broken background `fetch` calls, unlabeled inputs, and 390px mobile viewport overflows slip straight to production — and even when spotted manually, rarely get turned into permanent regression specs.
+
+| Dimension | Before: "Ship & Pray" / Manual Exploratory QA | After: Autonomous Adversarial QA with `qa-anything` |
+|---|---|---|
+| **Form & API Boundary Testing** | Happy-path inputs only; browser HTML5 validation masks missing server-side validation until a real client sends raw POST payloads. | Automatically sets `form.noValidate = true` in isolated page contexts and fuzzes every form with empty, 5,000-byte overflow, SQL/quote/Unicode (`' OR '1'='1 🚀 مرحبا`), and HTML payloads, catching HTTP 5xx crashes and leaked stack traces. |
+| **Reflected XSS Verification** | Guesswork or noisy regex scanners that flag harmless escaped strings as false positives. | Injects an inert DOM canary (`"><img src=x onerror="window.__qaXss=1">`) and checks live execution (`window.__qaXss === 1`) in Chromium — **zero false positives** when user input is properly escaped. |
+| **Responsive & Mobile Layout** | Checked visually at 1440px+ on a developer laptop; wide tables and fixed-width containers break 390px phones unnoticed. | Every crawled route is measured at both `1280×800` (desktop) and `390×844` (mobile) via `documentElement.scrollWidth`, capturing mobile-specific overflow screenshots. |
+| **Interactive State & Console Telemetry** | Silent `TypeError` exceptions in click handlers and background `fetch` 500s go unnoticed unless DevTools happens to be open. | Attaches live `pageerror`, `console`, `response`, and `requestfailed` listeners across page loads and safe button clicks, attributing every exception or 5xx response to the exact trigger. |
+| **Bug Triage & Reproducibility** | Vague issue tickets (*"Contact page crashed somehow"*) without exact payloads or visual state. | Generates dark/light-mode `index.html`, issue-ready `report.md`, CI-ready `report.json`, numbered reproduction steps, remediation hints, and full-page `evidence/*.png` screenshots. |
+| **Regression Prevention** | Fixing a bug leaves no automated guard; regressions resurface weeks later. | Synthesizes a standalone `qa-anything.spec.ts` suite where **every finding becomes a failing Playwright test** proven to turn green once patched. |
+
+---
+
+## System Architecture
+
+### 1. Autonomous Crawl, Fuzz & Synthesis Pipeline
+
+`qa-anything` runs a deterministic breadth-first crawl bounded by origin, page count, and link depth, running static probes, viewport checks, safe button interactions, and isolated-tab form fuzzing before deduplicating findings and emitting reports + TypeScript Playwright specs.
+
+```mermaid
+flowchart TD
+    CLI["CLI / Programmatic API (runQa)"] --> Guard["Origin & Mutation Guard (isLocalHost + flags)"]
+    Guard --> Queue["BFS Same-Origin URL Queue (normalizeUrl, maxPages, maxDepth)"]
+
+    Queue --> Nav["Playwright Chromium Page Load + Network/Console Watchers"]
+    Nav --> Audit["In-Page Static Probe (DOM, WCAG A11y, SEO, Stack-Trace Leak)"]
+    Audit --> Viewport["Dual-Viewport Overflow Probe (1280x800 Desktop & 390x844 Mobile)"]
+
+    Viewport --> MutCheck{"Mutations Allowed?"}
+    MutCheck -- "Yes (Local / --allow-mutations)" --> Clicker["Safe Action Clicker (Non-Form Buttons + Destructive Blocklist)"]
+    Clicker --> Fuzzer["Isolated-Page noValidate Form Fuzzer (Empty, 5000-char, SQL/Unicode, XSS Canary)"]
+    MutCheck -- "No (Public Read-Only)" --> LinkSweep["Unvisited & Optional External Link HTTP Verifier"]
+    Fuzzer --> LinkSweep
+
+    LinkSweep --> Dedupe["Finding Deduplicator & Health Scorer (100 - Weighted Severity Penalty)"]
+    Dedupe --> Evidence["Evidence Bundle (index.html, report.md, report.json, evidence/*.png)"]
+    Dedupe --> Synth["Playwright Code Synthesizer (tests/qa-anything.spec.ts + playwright.config.ts)"]
+```
+
+### 2. Closed-Loop Coding Agent Workflow
+
+Because every bug produces a self-contained Playwright test that **fails while the bug is present and passes once fixed**, coding agents (Claude Code, Cursor, Antigravity, GitHub Copilot) can operate in a verified red-to-green loop without human babysitting:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Agent as Coding Agent
+    participant App as App Dev Server (localhost)
+    participant QA as qa-anything Engine
+    participant PW as Playwright Test Runner
+
+    Agent->>App: Start local dev server & await readiness
+    Agent->>QA: npx qa-anything http://localhost:3000 -o qa-report
+    QA->>App: BFS crawl + safe button clicks + noValidate form fuzzing
+    App-->>QA: Responses, DOM state, console/page errors, XSS canary state
+    QA-->>Agent: report.md + evidence/*.png + failing qa-anything.spec.ts
+
+    loop For each finding (Critical → Low)
+        Agent->>PW: npx playwright test -c qa-report/tests -g "bug-00N"
+        PW->>App: Replay exact reproduction spec
+        PW-->>Agent: FAIL (confirms bug is live & reproducible)
+        Agent->>App: Patch application source code
+        Agent->>PW: npx playwright test -c qa-report/tests -g "bug-00N"
+        PW->>App: Re-verify patched behavior
+        PW-->>Agent: PASS (proves fix without modifying the test)
+    end
+
+    Agent->>Agent: Commit qa-anything.spec.ts into permanent E2E suite
+```
+
+---
+
+## 7-Dimension Detection Matrix
+
+Every crawled route is evaluated across seven orthogonal quality dimensions. Findings are deduplicated by `(type, page, resource/action key)` so shared layout defects do not flood reports with duplicate entries.
+
+| Dimension | Category IDs (`BugCategory`) | Severity | Detection Mechanism |
+|---|---|---|---|
+| **1. Security** | `xss`<br/>`error-leak` | `critical`<br/>`high` | Injects `"><img src=x onerror="window.__qaXss=1">` across form inputs (including email/URL-adapted variants) and checks live JS execution; scans visible body text on non-error HTTP pages and post-submit responses for SQL errors (`SQLSTATE`, `ORA-`, `pg_query`, `sqlite3`), stack traces, and framework debug dumps. |
+| **2. Crashes & Exceptions** | `page-error`<br/>`click-error`<br/>`click-http-error`<br/>`form-crash`<br/>`form-js-error` | `critical` / `high` | Captures uncaught `pageerror` exceptions on initial load, after clicking non-destructive buttons, and during form submission; flags HTTP `5xx` responses triggered by button actions or `noValidate` boundary payloads (`empty`, `5,000-char`, `SQL/quote/Unicode`, `XSS`). |
+| **3. Broken Resources & Network** | `page-unreachable`<br/>`broken-link`<br/>`broken-image`<br/>`http-error`<br/>`request-failed`<br/>`missing-favicon` | `critical` / `high` / `low` | Verifies navigation status codes, `HTMLImageElement.complete && naturalWidth === 0`, same-origin `fetch`/`xhr`/asset `4xx`/`5xx` responses, network-level request failures (ignoring benign navigation aborts), and unvisited queued links via headless HTTP `GET`. |
+| **4. Console & Runtime** | `console-error`<br/>`click-console-error` | `high` | Captures `console.error(...)` emissions during initial hydration and within the post-click settlement window, filtering out duplicate browser resource-status noise already tracked by network response watchers. |
+| **5. WCAG Accessibility** | `a11y-img-alt`<br/>`a11y-label`<br/>`a11y-button-name`<br/>`a11y-link-name`<br/>`a11y-lang`<br/>`duplicate-id` | `medium` / `low` | Inspects visible DOM elements for missing `alt` attributes, form controls lacking `<label>`, `aria-label`, `aria-labelledby`, or `title`, icon buttons/links with no accessible name, missing `<html lang>`, and duplicate `[id]` attributes. |
+| **6. Responsive Layout** | `layout-overflow`<br/>`mobile-overflow` | `medium` | Checks `document.documentElement.scrollWidth > window.innerWidth + 1` at `1280×800` desktop resolution and — if clean on desktop — resizes to `390×844` to catch mobile-only horizontal overflow. |
+| **7. SEO & Performance** | `seo-title`<br/>`seo-h1`<br/>`seo-description`<br/>`slow-page` | `medium` / `low` | Validates presence of non-empty `<title>`, `<meta name="description" content="...">`, singular `<h1>` heading structure, and flags pages whose load + network settlement exceeds `5,000 ms`. |
+
+### Health Score Formula
+
+Each crawl computes a deterministic **0–100 Health Score** weighted by severity:
+
+$$\text{Score} = \max\Big(0,\; 100 - \big(15 \cdot N_{\text{critical}} + 7 \cdot N_{\text{high}} + 3 \cdot N_{\text{medium}} + 1 \cdot N_{\text{low}}\big)\Big)$$
+
+---
+
+## Safety & Origin-Guard Model
+
+`qa-anything` is engineered to be aggressive against local development builds while remaining strictly non-destructive against remote targets:
+
+1. **Origin-Aware Mutation Guard (`isLocalHost`)**:
+   - **Local Targets** (`localhost`, `127.0.0.0/8`, `0.0.0.0`, `::1`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, and `*.localhost`, `*.local`, `*.test`, `*.internal`): button clicking and form fuzzing are **enabled by default**.
+   - **Public / Remote Targets**: defaults to **strict read-only mode** (zero button clicks, zero form submissions, zero `POST` requests). Mutations only run if `--allow-mutations` is explicitly supplied (recommended solely for isolated staging environments you own).
+   - **Hard Override**: passing `--no-mutations` forces strict read-only mode even on `localhost`.
+2. **Destructive Action Blocklist**:
+   - Even when mutations are enabled, `qa-anything` skips buttons inside `<form>` elements during click probing and refuses to click controls matching high-risk action labels (`delete`, `remove`, `destroy`, `pay`, `buy now`, `checkout`, `place order`, `submit`, `send`, `logout`, `sign out`, `unsubscribe`, `cancel`, `transfer`, `confirm`, `reset`, `deactivate`, `archive`, plus localized equivalents such as `hapus`, `bayar`, `beli sekarang`, `pesan sekarang`, `kirim`, `keluar`, `konfirmasi`).
+3. **Same-Origin Isolation & Session Protection**:
+   - Never crawls off the starting origin, automatically dismisses blocking `alert`/`confirm`/`prompt` dialogs, skips `mailto:`, `tel:`, `javascript:`, `blob:`, binary file downloads, and logout routes (`/logout`, `/signout`, `/sign-out`), and rejects cross-origin form `action` targets.
+4. **Inert Reflected-XSS Canary**:
+   - The XSS payload only sets `window.__qaXss = 1` inside a disposable Playwright tab that is closed immediately after inspection — no external domains are contacted and no cookies or storage tokens are read.
+
+---
+
+## Generated Test Architecture
+
+Every run writes a complete, self-contained artifact and test directory (`qa-report/` by default):
+
+```text
+qa-report/
+├── index.html                 # Interactive dark/light HTML dashboard with embedded screenshots & fix hints
+├── report.md                  # Markdown summary ready to paste into GitHub Issues or Pull Requests
+├── report.json                # Typed QaReport JSON payload for CI dashboards & custom tooling
+├── evidence/
+│   ├── page-1.png             # Full-page screenshots captured on load or at the exact moment of failure
+│   ├── click-1-0.png
+│   └── form-3-0-special.png
+└── tests/
+    ├── qa-anything.spec.ts    # Auto-synthesized Playwright regression test suite (1 test per bug)
+    └── playwright.config.ts   # Zero-config runner supporting QA_BASE_URL overrides
+```
+
+### Example Synthesized Regression Spec (`qa-anything.spec.ts`)
+
+Each generated test encodes the exact route, locator, payload, or DOM invariant required to reproduce a single bug. Large repeated fuzz strings are automatically compacted (`"A".repeat(5000)`):
+
+```ts
+import { test, expect } from '@playwright/test';
+
+// CRITICAL · xss · http://localhost:3000/search?q=hello
+// Form GET http://localhost:3000/search renders input without escaping
+test("bug-004: Reflected XSS: user input runs as HTML/JavaScript", async ({ page }) => {
+  await page.goto("/search?q=hello");
+  const form = page.locator('form').nth(0);
+  await form.locator("[name=\"q\"]").first().fill("\"><img src=x onerror=\"window.__qaXss=1\">");
+  await form.evaluate((f: HTMLFormElement) => { f.noValidate = true; f.requestSubmit(); });
+  await page.waitForLoadState('networkidle');
+  expect(await page.evaluate(() => (window as any).__qaXss)).toBeUndefined();
+});
+
+// CRITICAL · form-crash · http://localhost:3000/contact
+// POST http://localhost:3000/contact → 500
+test("bug-002: Form submit with 5,000-character input → HTTP 500", async ({ page }) => {
+  const bad: string[] = [];
+  page.on('response', (r) => { if (r.status() >= 500) bad.push(r.status() + ' ' + r.url()); });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto("/contact");
+  const form = page.locator('form').nth(0);
+  await form.locator("[name=\"name\"]").first().fill("A".repeat(5000));
+  await form.evaluate((f: HTMLFormElement) => { f.noValidate = true; f.requestSubmit(); });
+  await page.waitForLoadState('networkidle');
+  expect(bad).toEqual([]);
+  expect(errors).toEqual([]);
+});
+```
+
+Run the entire generated suite, target a single bug ID while iterating on a fix, or replay the suite against staging:
+
+```bash
+# Run all synthesized regression tests
+npx playwright test -c qa-report/tests
+
+# Re-run a single bug while working on a patch
+npx playwright test -c qa-report/tests -g "bug-004"
+
+# Replay the exact regression suite against a staging deployment
 QA_BASE_URL=https://staging.example.com npx playwright test -c qa-report/tests
 ```
 
-## Safe by default
+---
 
-- On **local** targets (`localhost`, `127.*`, private IPs, `*.local`, `*.test`, `*.localhost`) it clicks buttons and submits forms.
-- On **public** targets it only reads pages and checks links, unless you pass `--allow-mutations` (use that on a staging site you own).
-- It never clicks buttons that look destructive or costly (delete, pay, checkout, send, logout, unsubscribe, confirm…), never follows logout links, and does not leave the start origin.
-- The XSS probe only sets a flag in the page (`window.__qaXss`); nothing is sent anywhere.
+## Programmatic TypeScript API
 
-## Options
+`qa-anything` ships compiled ESM + strict TypeScript declarations (`dist/index.d.ts`) so you can embed autonomous QA crawls, single-page DOM audits, or test synthesis directly inside custom test harnesses and agent pipelines.
 
+```ts
+import {
+  runQa,
+  auditPage,
+  writeQaReport,
+  generatePlaywrightTests,
+  type QaOptions,
+  type QaReport,
+  type BugFinding,
+} from 'qa-anything';
+
+const options: QaOptions = {
+  maxPages: 30,
+  maxDepth: 3,
+  outDir: './qa-report',
+  mobile: true,
+  mutations: true, // null = auto (enabled on localhost, read-only on public hosts)
+  log: (msg) => console.error(msg),
+};
+
+const report: QaReport = await runQa('http://localhost:3000', options);
+
+writeQaReport('./qa-report', report);
+const testsDir = generatePlaywrightTests('./qa-report', report);
+
+const critical: BugFinding[] = report.bugs.filter((b) => b.severity === 'critical');
+console.log(`Health score: ${report.score}/100 (${critical.length} critical) → specs in ${testsDir}`);
 ```
-qa-anything <url>
-  --max-pages N        pages to crawl (default 25)
-  --depth N            link depth from the start page (default 3)
-  -o, --out DIR        output folder (default qa-report)
-  --allow-mutations    click and fuzz even on non-local sites (staging only)
-  --no-mutations       never click or submit anything
-  --no-mobile          skip the 390px layout check
-  --check-external     also check links to other sites
-  --headed             watch the browser work
-  --fail-on LEVEL      exit 1 if any bug at LEVEL or worse (critical|high|medium|low, default high)
+
+### Exported Symbols
+
+| Symbol | Kind | Description |
+|---|---|---|
+| `runQa(startUrl, opts?)` | Function | Executes a full Chromium crawl, audit, interaction & form-fuzz pass and returns a `Promise<QaReport>`. |
+| `auditPage(page)` | Function | Runs the self-contained DOM, WCAG accessibility, layout, and SEO audit against an existing Playwright `Page`. |
+| `writeQaReport(outDir, report)` | Function | Writes `index.html`, `report.md`, and `report.json` into `outDir` (alias: `writeReports`). |
+| `generatePlaywrightTests(outDir, report)` | Function | Synthesizes `tests/qa-anything.spec.ts` and `tests/playwright.config.ts` (alias: `writeTests`). |
+| `renderMarkdown(report)` / `renderHtml(report)` | Function | Pure string renderers for Markdown and standalone HTML reports. |
+| `renderSpec(report)` / `renderConfig(report)` | Function | Pure string renderers for Playwright `.spec.ts` and `playwright.config.ts`. |
+| `isLocalHost(host)` / `normalizeUrl(href, base)` | Function | Origin safety classifier and canonical URL normalizer. |
+| `QaOptions`, `QaReport`, `BugFinding`, `BugSeverity`, `BugCategory`, `ReproStep`, `PageAuditResult`, `BugTestSpec` | TypeScript Types | Complete strict type definitions for options, findings, audit payloads, and test specifications. |
+
+---
+
+## Full CLI Reference
+
+```text
+qa-anything <url> [options]
 ```
 
-### In CI
+| Flag | Default | Description |
+|---|---|---|
+| `--max-pages <N>` | `25` | Maximum number of same-origin HTML pages to visit during the BFS crawl. |
+| `--depth <N>` | `3` | Maximum link-hop depth from the starting URL. |
+| `-o, --out <DIR>` | `qa-report` | Directory where reports, `evidence/*.png` screenshots, and `tests/` are written. |
+| `--allow-mutations` | `false` (public) / `true` (local) | Enable button clicks and `noValidate` form fuzzing on non-local URLs (use only on staging targets you own). |
+| `--no-mutations` | — | Force strict read-only crawling even on `localhost` (zero clicks, zero form submissions). |
+| `--no-mobile` | — | Skip the `390×844` mobile viewport horizontal-overflow check. |
+| `--check-external` | `false` | Verify HTTP status codes of outbound cross-origin links without crawling into external sites. |
+| `--headed` | `false` | Launch Chromium in visible headed mode to watch interactions live. |
+| `--fail-on <LEVEL>` | `high` | Exit with code `1` if any finding has severity at or above `critical`, `high`, `medium`, or `low`. |
+| `--help` | — | Print CLI usage instructions. |
+
+### Exit Codes
+
+- `0` — Crawl succeeded with zero findings at or above the `--fail-on` severity threshold.
+- `1` — Crawl succeeded and discovered one or more bugs meeting or exceeding `--fail-on`.
+- `2` — Invalid CLI arguments, malformed URL, or missing Playwright browser installation.
+
+---
+
+## Coding Agent Workflow (`SKILL.md`)
+
+`qa-anything` includes a ready-to-use agent skill at [`skills/qa-anything/SKILL.md`](./skills/qa-anything/SKILL.md). Install or symlink it into your coding agent's skills directory and ask:
+
+> *"QA my app before I ship and fix everything critical or high."*
+
+The agent follows a strict five-step protocol:
+1. Starts or locates your local dev server.
+2. Runs `npx qa-anything <url> -o qa-report`.
+3. Summarizes the health score and findings from `qa-report/report.md`.
+4. Fixes bugs one at a time (Critical → High) and proves each fix via `npx playwright test -c qa-report/tests -g "bug-00N"` without editing the generated test assertions.
+5. Promotes `qa-report/tests/qa-anything.spec.ts` into your repository's permanent E2E test directory.
+
+---
+
+## GitHub Actions CI Quality-Gate Recipe
+
+Drop this job into `.github/workflows/qa-gate.yml` to fuzz every pull request against your production build, fail the pipeline on `high` or `critical` bugs, and upload the visual evidence bundle + synthesized regression tests as a downloadable workflow artifact:
 
 ```yaml
-- run: npm run build && (npm start &) && npx wait-on http://localhost:3000
-- run: npx playwright install --with-deps chromium
-- run: npx qa-anything http://localhost:3000 --fail-on critical
-- uses: actions/upload-artifact@v4
-  if: always()
-  with: { name: qa-report, path: qa-report }
+name: Autonomous QA Gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  qa-anything:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Boot application & run adversarial QA
+        run: |
+          npm run build
+          npm start &
+          npx wait-on http://localhost:3000 --timeout 60000
+          npx qa-anything http://localhost:3000 --max-pages 30 --fail-on high -o qa-report
+
+      - name: Upload QA report, screenshots & synthesized Playwright specs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-anything-report
+          path: qa-report
+          retention-days: 14
 ```
 
-## With your coding agent
+---
 
-Install [`skills/qa-anything/SKILL.md`](skills/qa-anything/SKILL.md) and say *"QA my app before I ship"*.
-The agent runs it, reads `report.md`, fixes bugs one by one and uses each regression test to prove the fix.
-
-## Development
+## Development & Verification
 
 ```bash
-npm install && npx playwright install chromium
-npm test   # crawls the planted-bug demo site and asserts every bug type is found, the clean page and
-           # the fixed site produce zero findings, generated tests fail before / pass after the fix,
-           # read-only mode sends zero POST requests, CLI exit codes
+# Install dependencies & Chromium browser binary
+npm install
+npx playwright install chromium
+
+# Strict TypeScript typecheck (tsc --noEmit)
+npm run typecheck
+
+# Compile TypeScript (src/*.ts → dist/*.js + dist/*.d.ts)
+npm run build
+
+# Run the end-to-end verification suite:
+# 1. Unit tests for origin classification, URL normalization, CLI parser & public TypeScript exports
+# 2. Crawls the planted-bug demo server and asserts all 12 bug categories (13 total bugs) are detected
+#    with zero findings on /clean and Score 100/100 on the --fixed server
+# 3. Executes all 13 synthesized Playwright tests against the buggy server (13/13 fail)
+#    and against the fixed server (13/13 pass)
+# 4. Verifies --no-mutations read-only mode sends 0 POST requests
+# 5. Verifies CLI exit codes (0 on clean server, 2 on missing URL)
+npm test
 ```
+
+---
 
 ## Roadmap
 
-- [ ] Logged-in crawls (reuse a Playwright storage state)
-- [ ] Recap video of every bug (Remotion)
-- [ ] axe-core rules for full WCAG coverage
-- [ ] Visual regressions between two runs
+- [ ] **Authenticated Session Crawling** — Pass Playwright `--storage-state auth.json` snapshots to fuzz gated dashboards and multi-tenant workflows.
+- [ ] **Client-Side SPA Route Discovery** — Track History API (`pushState` / `replaceState`) transitions triggered by non-anchor UI controls.
+- [ ] **Full WCAG 2.2 AA Engine** — Optional `@axe-core/playwright` integration for deep contrast, ARIA state, and focus-order rules.
+- [ ] **Automated Bug Replay Video** — Render timestamped video walkthroughs of every critical bug reproduction trace.
+- [ ] **Baseline Visual Regression Diffing** — Compare screenshots across commits to surface unintended layout shifts alongside functional bugs.
+
+---
 
 ## License
 
-MIT
+Released under the [MIT License](./LICENSE). Copyright © Kimsang Silalahi.
