@@ -1,6 +1,6 @@
 {
   "name": "qa-anything",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An agent that tries to break your web app: crawls, clicks, fuzzes forms, finds XSS, crashes, broken links and a11y bugs, then gives you screenshots and Playwright regression tests for every bug.",
   "type": "module",
   "main": "./dist/index.js",
