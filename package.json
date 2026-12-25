@@ -18,6 +18,8 @@
   "files": [
     "bin",
     "dist",
+    "python",
+    "scripts",
     "skills",
     "README.md",
     "LICENSE"

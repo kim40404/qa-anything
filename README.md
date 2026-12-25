@@ -61,8 +61,29 @@ npm run demo
 
 ---
 
+## In Plain English — What Problem Does This Solve?
+
+### The Real Problem
+
+When you ship a web app — especially when moving fast or building features with AI coding agents — you usually click through the happy path on your laptop and deploy. Nobody manually tests what happens when a user pastes 5,000 characters into a contact form, submits quotes and emoji (`' OR '1'='1 🚀`), bypasses browser HTML5 validation, opens a pricing table on a 390px phone screen, or types HTML into a search box. Writing Playwright E2E tests by hand for every route and edge case takes hours, so most teams skip it — and real users hit the crashes first.
+
+### How `qa-anything` Solves It
+
+Give `qa-anything` one URL (`npx qa-anything http://localhost:3000`). It opens a real headless Chromium browser and systematically tries to break your app like a dedicated QA engineer:
+- Crawls your pages automatically and clicks non-destructive UI buttons while watching for uncaught JavaScript errors and failed background API calls.
+- Disables client-side HTML5 form guards (`noValidate`) in disposable tabs to fuzz forms with empty inputs, 5,000-character strings, SQL/Unicode edge cases, and a harmless reflected-XSS canary.
+- Checks desktop (`1280×800`) and mobile (`390×844`) horizontal overflow, broken links/images, accessibility gaps (missing labels, alt text, button names), and leaked server stack traces.
+- Protects remote environments automatically — non-local URLs run in **strict read-only mode** (zero clicks, zero form submissions) unless you explicitly opt in.
+
+### Why Regression Tests Change Everything
+
+Most scanners dump a wall of warnings and leave you to reproduce everything by hand. For **every single bug** `qa-anything` finds, it saves a full-page screenshot **and writes a ready-to-run Playwright test (`qa-anything.spec.ts`)**. Every generated test **fails right now** while the bug is live and **passes the moment you fix your code**. You — or your AI coding agent (Claude Code, Cursor, Antigravity, Copilot) — can fix bugs in a tight red-to-green loop without guessing, then commit those tests so the bug never comes back.
+
+---
+
 ## Table of Contents
 
+- [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
 - [Before vs. After](#before-vs-after)
 - [System Architecture](#system-architecture)
 - [7-Dimension Detection Matrix](#7-dimension-detection-matrix)
@@ -71,6 +92,7 @@ npm run demo
 - [Programmatic TypeScript API](#programmatic-typescript-api)
 - [Full CLI Reference](#full-cli-reference)
 - [Coding Agent Workflow (`SKILL.md`)](#coding-agent-workflow-skillmd)
+- [JUnit XML, SARIF 2.1.0 & Shell CI Gate](#junit-xml-sarif-210--shell-ci-gate)
 - [GitHub Actions CI Quality-Gate Recipe](#github-actions-ci-quality-gate-recipe)
 - [Development & Verification](#development--verification)
 - [Roadmap](#roadmap)
@@ -349,9 +371,46 @@ The agent follows a strict five-step protocol:
 
 ---
 
+## JUnit XML, SARIF 2.1.0 & Shell CI Gate
+
+Beyond `index.html`, `report.md`, and `report.json`, `qa-anything` ships zero-dependency **Python 3.9+** and **Bash** tooling so findings plug directly into enterprise CI test dashboards and **GitHub Security → Code Scanning alerts**.
+
+### 1. Export JUnit XML & SARIF 2.1.0 (`python/qa_exporter.py`)
+
+`python/qa_exporter.py` uses only the Python standard library to convert `qa-report/report.json` into:
+- **`junit.xml`** — Standard JUnit XML `<testsuites>` report compatible with **GitLab CI**, **Jenkins**, **CircleCI**, **pytest/Allure dashboards**, and **GitHub test summaries** (failing `<testcase>` entries with reproduction steps for every bug + passing test cases for clean routes).
+- **`qa-anything.sarif`** — **OASIS SARIF 2.1.0** report with `security-severity` scores, stable fingerprints, and line-level links into `qa-report/tests/qa-anything.spec.ts` so XSS, HTTP 500 form crashes, and accessibility findings appear natively in **GitHub Security → Code Scanning**.
+
+```bash
+# Generate qa-report/junit.xml and qa-report/qa-anything.sarif from qa-report/report.json
+python3 python/qa_exporter.py qa-report/report.json
+
+# Optional: enforce severity or minimum health-score gates during export
+python3 python/qa_exporter.py qa-report/report.json --fail-on high --min-score 85
+
+# Run the built-in zero-dependency exporter verification suite
+python3 python/qa_exporter.py --self-test
+```
+
+### 2. Turnkey Server-Boot & Teardown CI Runner (`scripts/qa-ci-gate.sh`)
+
+In CI pipelines, starting a background server, polling until the port responds, running `qa-anything`, exporting JUnit/SARIF even when bugs trigger a non-zero exit code, and reliably killing the server process on failure is error-prone boilerplate. `scripts/qa-ci-gate.sh` handles the entire lifecycle with a guaranteed `EXIT` trap:
+
+```bash
+bash scripts/qa-ci-gate.sh \
+  --start "npm start" \
+  --url "http://127.0.0.1:3000" \
+  --out "qa-report" \
+  --max-pages 30 \
+  --fail-on high \
+  --timeout 60
+```
+
+---
+
 ## GitHub Actions CI Quality-Gate Recipe
 
-Drop this job into `.github/workflows/qa-gate.yml` to fuzz every pull request against your production build, fail the pipeline on `high` or `critical` bugs, and upload the visual evidence bundle + synthesized regression tests as a downloadable workflow artifact:
+Drop this job into `.github/workflows/qa-gate.yml` to fuzz every pull request against your production build, publish **SARIF 2.1.0** findings to **GitHub Code Scanning**, fail the pipeline on `high` or `critical` bugs, and upload the visual evidence bundle + synthesized regression tests:
 
 ```yaml
 name: Autonomous QA Gate
@@ -365,6 +424,9 @@ jobs:
   qa-anything:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -375,15 +437,24 @@ jobs:
 
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npm run build
 
-      - name: Boot application & run adversarial QA
+      - name: Boot application, run adversarial QA & export JUnit + SARIF
         run: |
-          npm run build
-          npm start &
-          npx wait-on http://localhost:3000 --timeout 60000
-          npx qa-anything http://localhost:3000 --max-pages 30 --fail-on high -o qa-report
+          bash ./node_modules/qa-anything/scripts/qa-ci-gate.sh \
+            --start "npm start" \
+            --url "http://127.0.0.1:3000" \
+            --max-pages 30 \
+            --fail-on high \
+            --out qa-report
 
-      - name: Upload QA report, screenshots & synthesized Playwright specs
+      - name: Upload SARIF findings to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: qa-report/qa-anything.sarif
+
+      - name: Upload QA report, JUnit XML, screenshots & synthesized Playwright specs
         uses: actions/upload-artifact@v4
         if: always()
         with:

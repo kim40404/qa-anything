@@ -1,0 +1,59 @@
+name: Bug Report
+description: Report a false positive, missed defect, generated Playwright spec failure, or CLI/exporter issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping keep `qa-anything` accurate and deterministic! Please share enough detail to reproduce the behavior locally.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Problem Area
+      description: Which part of `qa-anything` is affected?
+      options:
+        - False Positive (flagged a bug that does not exist)
+        - False Negative (missed a real bug during crawl/fuzzing)
+        - Generated Playwright Test (`qa-anything.spec.ts` syntax or assertion issue)
+        - Crawler / Origin Guard / Safe Action Clicker
+        - CLI / Programmatic TypeScript API
+        - Python JUnit XML & SARIF 2.1.0 Exporter (`python/qa_exporter.py`)
+        - Shell CI Gate (`scripts/qa-ci-gate.sh`)
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior versus what you expected `qa-anything` to do.
+      placeholder: "Example: Submitting a form with <button formaction='/api/save'> was skipped on localhost..."
+    validations:
+      required: true
+
+  - type: input
+    id: command
+    attributes:
+      label: CLI Command or API Options Used
+      placeholder: "npx qa-anything http://localhost:3000 --max-pages 20 --fail-on high"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal HTML / Route Reproduction
+      description: Paste a minimal HTML snippet, route handler, or `report.json` finding entry that reproduces the issue.
+      render: html
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (OS, Node.js, Playwright, Python)
+      placeholder: "Ubuntu 24.04 / Windows 11 · Node v22.14.0 · Playwright 1.61.1 · Python 3.12"
+    validations:
+      required: true

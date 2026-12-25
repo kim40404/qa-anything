@@ -114,3 +114,22 @@ test('CLI exit codes', { skip: !chromium && 'playwright not installed', timeout:
     fixed.s.close();
   }
 });
+
+function findPython() {
+  for (const cmd of ['python', 'python3']) {
+    const res = spawnSync(cmd, ['--version'], { encoding: 'utf8' });
+    if (!res.error && res.status === 0 && /Python 3\./.test(`${res.stdout ?? ''}${res.stderr ?? ''}`)) {
+      return cmd;
+    }
+  }
+  return null;
+}
+
+const PYTHON = findPython();
+
+test('Python JUnit XML & SARIF 2.1.0 exporter (--self-test)', { skip: !PYTHON && 'python3 not installed' }, () => {
+  const exporter = path.join(ROOT, 'python', 'qa_exporter.py');
+  const res = spawnSync(PYTHON, [exporter, '--self-test'], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr || res.stdout);
+  assert.match(res.stdout, /qa_exporter self-test passed/);
+});

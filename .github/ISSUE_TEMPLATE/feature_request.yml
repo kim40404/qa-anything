@@ -1,0 +1,48 @@
+name: Feature Request
+description: Propose a new bug detector, Playwright test synthesis pattern, CI integration, or agent workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Proposing a new detector or capability? Keep in mind `qa-anything`'s core rule: **every detected bug should be verifiable without false positives and ideally synthesize a deterministic Playwright regression test.**
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Capability Area
+      options:
+        - New Bug Detector / Audit Rule
+        - Playwright Regression Test Synthesis (`src/tests.ts`)
+        - Authentication & Session State (`storageState`, headers, login flows)
+        - Client-Side SPA Routing & Interactive Probing
+        - CI / Security Reporting (JUnit XML, SARIF 2.1.0, GitHub Actions, GitLab)
+        - Coding Agent Workflow (`skills/qa-anything/SKILL.md`)
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What real-world bug or workflow gap does this solve?
+      description: Explain what slips into production today and why existing tools miss it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior & Safety Impact
+      description: How should `qa-anything` detect it, and is it safe in read-only mode or gated behind local/mutation mode?
+    validations:
+      required: true
+
+  - type: textarea
+    id: synthesized-test
+    attributes:
+      label: Example Synthesized Playwright Assertion (Optional)
+      description: If proposing a new detector, what would the generated `test("bug-00N: ...")` look like?
+      render: ts
+    validations:
+      required: false
