@@ -7,6 +7,8 @@
 Point it at any local dev server or staging URL. It crawls every reachable route, clicks safe interactive controls, bypasses client-side HTML5 constraints to fuzz forms with boundary and injection payloads, captures full-page evidence screenshots, and synthesizes **deterministic Playwright regression tests that fail while the bug exists and pass the moment you fix it**.
 
 [![CI](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/qa-anything?color=cb3837&logo=npm)](https://www.npmjs.com/package/qa-anything)
+[![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#qa-anything)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20(strict)-3178C6?logo=typescript&logoColor=white)](./tsconfig.json)
 [![Engine: Playwright](https://img.shields.io/badge/Engine-Playwright%20Chromium-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518.17-339933?logo=nodedotjs&logoColor=white)](./package.json)
