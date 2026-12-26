@@ -37,3 +37,24 @@ export { writeQaReport, writeReports, renderMarkdown, renderHtml, FIX_HINTS } fr
 export { generatePlaywrightTests, writeTests, renderSpec, renderConfig } from './tests.js';
 
 export { main, parseArgs, type ParsedCliArgs } from './cli.js';
+
+export {
+  runWizard,
+  exportSarifAndJunit,
+  buildJunitXml,
+  buildSarif,
+  type WizardOptions,
+  type ExportedArtifacts,
+} from './wizard.js';
+
+export {
+  startMcpServer,
+  summarizeQaReport,
+  categorizeDimension,
+  MCP_TOOLS,
+  type QualityDimension,
+  type SummarizedBug,
+  type QaReportSummary,
+  type McpToolDefinition,
+  type McpServerOptions,
+} from './mcp-server.js';

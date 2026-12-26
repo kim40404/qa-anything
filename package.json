@@ -1,6 +1,6 @@
 {
   "name": "qa-anything",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "An agent that tries to break your web app: crawls, clicks, fuzzes forms, finds XSS, crashes, broken links and a11y bugs, then gives you screenshots and Playwright regression tests for every bug.",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,6 +21,7 @@
     "python",
     "scripts",
     "skills",
+    "server.json",
     "README.md",
     "LICENSE"
   ],
@@ -63,7 +64,7 @@
     "type": "git",
     "url": "git+https://github.com/kim40404/qa-anything.git"
   },
-  "homepage": "https://github.com/kim40404/qa-anything#readme",
+  "homepage": "https://kimsang-agent-suite.vercel.app/#qa-anything",
   "bugs": {
     "url": "https://github.com/kim40404/qa-anything/issues"
   }

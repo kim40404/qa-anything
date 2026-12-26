@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qa-anything-exporter"
+version = "0.1.2"
+description = "Zero-dependency JUnit XML and OASIS SARIF 2.1.0 exporter for qa-anything autonomous web QA reports."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+  { name = "Kimsang Silalahi" }
+]
+keywords = [
+  "qa",
+  "playwright",
+  "sarif",
+  "junit",
+  "testing",
+  "security",
+  "accessibility",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://kimsang-agent-suite.vercel.app/#qa-anything"
+Repository = "https://github.com/kim40404/qa-anything"
+Issues = "https://github.com/kim40404/qa-anything/issues"
+
+[project.scripts]
+qa-anything-exporter = "qa_exporter:main"
+
+[tool.setuptools]
+py-modules = ["qa_exporter"]
+
+[tool.setuptools.package-dir]
+"" = "python"

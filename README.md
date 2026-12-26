@@ -7,6 +7,7 @@
 Point it at any local dev server or staging URL. It crawls every reachable route, clicks safe interactive controls, bypasses client-side HTML5 constraints to fuzz forms with boundary and injection payloads, captures full-page evidence screenshots, and synthesizes **deterministic Playwright regression tests that fail while the bug exists and pass the moment you fix it**.
 
 [![CI](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/qa-anything/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kim40404/qa-anything/badge)](https://scorecard.dev/viewer/?uri=github.com/kim40404/qa-anything)
 [![npm version](https://img.shields.io/npm/v/qa-anything?color=cb3837&logo=npm)](https://www.npmjs.com/package/qa-anything)
 [![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#qa-anything)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8%20(strict)-3178C6?logo=typescript&logoColor=white)](./tsconfig.json)
@@ -83,9 +84,65 @@ Most scanners dump a wall of warnings and leave you to reproduce everything by h
 
 ---
 
+## Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)
+
+You do not need to write test code or memorize CLI flags to use `qa-anything`. Pick any of these four zero-code workflows:
+
+### 1. Copy-Paste 1 Prompt (Claude Code / Cursor / Windsurf / Antigravity)
+
+Drop this single prompt into your AI coding assistant while building your app:
+
+```text
+Start my local dev server, run `npx -y qa-anything http://localhost:3000 -o qa-report`, read `qa-report/report.md`, fix every critical and high bug in my app code (do not edit the generated tests), and re-run `npx playwright test -c qa-report/tests` until 100% of the generated Playwright regression tests are green.
+```
+
+### 2. 1-Line Chat Plugin (Built-in Stdio MCP Server)
+
+Connect `qa-anything` directly to your AI chat client via the Model Context Protocol (`qa_anything_audit_url` & `qa_anything_summarize_report` tools — zero extra packages required):
+
+```bash
+claude mcp add qa-anything -- npx -y qa-anything mcp
+```
+
+Or paste into your **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`) config:
+
+```json
+{
+  "mcpServers": {
+    "qa-anything": {
+      "command": "npx",
+      "args": ["-y", "qa-anything", "mcp"]
+    }
+  }
+}
+```
+
+### 3. Interactive Guided Wizard
+
+Just run `qa-anything` in your terminal (or `npx qa-anything wizard`) for a step-by-step menu covering full local adversarial fuzzing, safe staging `--no-fuzz` audits, 3-page quick smoke checks, and one-step GitHub SARIF 2.1.0 + JUnit XML exports:
+
+```bash
+npx qa-anything wizard
+# Or simply run with no arguments in any interactive terminal:
+npx qa-anything
+```
+
+### 4. 3-Line GitHub Action
+
+Gate pull requests automatically with the official composite GitHub Action:
+
+```yaml
+- uses: kim40404/qa-anything@v0.1.2
+  with:
+    url: http://127.0.0.1:3000
+```
+
+---
+
 ## Table of Contents
 
 - [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
+- [Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)](#zero-code-quickstart-for-prompt-engineers-vibe-coders--beginners)
 - [Before vs. After](#before-vs-after)
 - [System Architecture](#system-architecture)
 - [7-Dimension Detection Matrix](#7-dimension-detection-matrix)
@@ -327,6 +384,8 @@ console.log(`Health score: ${report.score}/100 (${critical.length} critical) →
 | `renderMarkdown(report)` / `renderHtml(report)` | Function | Pure string renderers for Markdown and standalone HTML reports. |
 | `renderSpec(report)` / `renderConfig(report)` | Function | Pure string renderers for Playwright `.spec.ts` and `playwright.config.ts`. |
 | `isLocalHost(host)` / `normalizeUrl(href, base)` | Function | Origin safety classifier and canonical URL normalizer. |
+| `runWizard(opts?)` / `exportSarifAndJunit(reportPath, outDir?)` | Function | Interactive guided terminal wizard (`node:readline/promises`) and zero-dependency SARIF 2.1.0 + JUnit XML exporter. |
+| `startMcpServer(opts?)` / `summarizeQaReport(reportPath?)` | Function | Built-in JSON-RPC 2.0 newline-delimited stdio MCP server and 7-dimension structured report summarizer. |
 | `QaOptions`, `QaReport`, `BugFinding`, `BugSeverity`, `BugCategory`, `ReproStep`, `PageAuditResult`, `BugTestSpec` | TypeScript Types | Complete strict type definitions for options, findings, audit payloads, and test specifications. |
 
 ---
@@ -335,6 +394,8 @@ console.log(`Health score: ${report.score}/100 (${critical.length} critical) →
 
 ```text
 qa-anything <url> [options]
+qa-anything wizard
+qa-anything mcp
 ```
 
 | Flag | Default | Description |
@@ -343,7 +404,7 @@ qa-anything <url> [options]
 | `--depth <N>` | `3` | Maximum link-hop depth from the starting URL. |
 | `-o, --out <DIR>` | `qa-report` | Directory where reports, `evidence/*.png` screenshots, and `tests/` are written. |
 | `--allow-mutations` | `false` (public) / `true` (local) | Enable button clicks and `noValidate` form fuzzing on non-local URLs (use only on staging targets you own). |
-| `--no-mutations` | — | Force strict read-only crawling even on `localhost` (zero clicks, zero form submissions). |
+| `--no-mutations`, `--no-fuzz` | — | Force strict read-only crawling even on `localhost` (zero clicks, zero form submissions). |
 | `--no-mobile` | — | Skip the `390×844` mobile viewport horizontal-overflow check. |
 | `--check-external` | `false` | Verify HTTP status codes of outbound cross-origin links without crawling into external sites. |
 | `--headed` | `false` | Launch Chromium in visible headed mode to watch interactions live. |

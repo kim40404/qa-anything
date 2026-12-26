@@ -132,7 +132,7 @@ def build_sarif(report: Mapping[str, Any], report_dir: Path | None = None) -> di
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
         "runs": [{
-            "tool": {"driver": {"name": "qa-anything", "version": "0.1.0", "informationUri": "https://github.com/kim40404/qa-anything", "rules": list(rules_by_id.values())}},
+            "tool": {"driver": {"name": "qa-anything", "version": "0.1.2", "informationUri": "https://github.com/kim40404/qa-anything", "rules": list(rules_by_id.values())}},
             "results": results,
         }],
     }

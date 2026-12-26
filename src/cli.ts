@@ -1,18 +1,23 @@
 import path from 'node:path';
 import type { BrowserType } from 'playwright';
+import { startMcpServer } from './mcp-server.js';
 import { runQa, isLocalHost, type BugSeverity } from './qa.js';
 import { writeReports } from './report.js';
 import { writeTests } from './tests.js';
+import { runWizard } from './wizard.js';
 
 const HELP = `qa-anything — an agent that tries to break your web app, then hands you the proof and the tests
 
   qa-anything <url> [options]
+  qa-anything wizard          launch the interactive guided QA wizard
+  qa-anything mcp             start the built-in JSON-RPC 2.0 stdio MCP server
 
   --max-pages N        pages to crawl (default 25)
   --depth N            link depth from the start page (default 3)
   -o, --out DIR        output folder (default qa-report)
   --allow-mutations    click buttons and fuzz forms even on non-local sites (use on staging only)
-  --no-mutations       never click or submit anything
+  --no-mutations       never click or submit anything (alias: --no-fuzz)
+  --no-fuzz            safe read-only audit without clicking buttons or fuzzing forms
   --no-mobile          skip the 390px mobile layout check
   --check-external     also check links to other sites
   --headed             watch the browser
@@ -28,6 +33,7 @@ export interface ParsedCliArgs {
   maxPages?: string | boolean;
   depth?: string | boolean;
   mutations?: boolean | string;
+  fuzz?: boolean | string;
   allowMutations?: boolean | string;
   mobile?: boolean | string;
   checkExternal?: boolean | string;
@@ -72,6 +78,14 @@ async function loadChromium(): Promise<BrowserType> {
 }
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
+  if (argv[0] === 'mcp') {
+    await startMcpServer();
+    return 0;
+  }
+  if (argv[0] === 'wizard' || (argv.length === 0 && Boolean(process.stdin.isTTY && process.stdout.isTTY))) {
+    return await runWizard({ runCli: (nextArgv) => main(nextArgv) });
+  }
+
   const a = parseArgs(argv);
   const url = a._[0];
   if (!url || a.help) {
@@ -86,7 +100,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     return 2;
   }
   const out = path.resolve(typeof a.out === 'string' ? a.out : 'qa-report');
-  const mutations = a.mutations === false ? false : a.allowMutations ? true : null;
+  const mutations = a.mutations === false || a.fuzz === false ? false : a.allowMutations ? true : null;
   const allow = mutations ?? isLocalHost(u.host);
   console.error(`qa-anything → ${u.href}  (${allow ? 'reads, clicks and fuzzes forms' : 'read-only crawl'})`);
   try {

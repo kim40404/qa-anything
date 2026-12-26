@@ -1,0 +1,56 @@
+name: "QA-Anything — Autonomous Web QA & Playwright Synthesizer"
+author: "Kimsang Silalahi"
+description: "Crawl, fuzz, audit WCAG/XSS/layout bugs on your web app, synthesize Playwright regression tests, and export SARIF/JUnit in CI."
+
+branding:
+  icon: "check-circle"
+  color: "orange"
+
+inputs:
+  url:
+    description: "Target web application URL to crawl and audit (e.g. http://127.0.0.1:3000 or https://staging.example.com)."
+    required: true
+  out-dir:
+    description: "Output directory for QA reports, screenshots, and synthesized Playwright regression tests."
+    required: false
+    default: "qa-report"
+  max-pages:
+    description: "Maximum number of same-origin HTML pages to crawl."
+    required: false
+    default: "15"
+  no-fuzz:
+    description: "Run in strict read-only mode without clicking buttons or fuzzing forms ('true' or 'false')."
+    required: false
+    default: "false"
+
+outputs:
+  report-json:
+    description: "Path to the generated qa-anything report.json file."
+    value: ${{ steps.qa.outputs.report-json }}
+  spec-file:
+    description: "Path to the auto-synthesized Playwright regression test suite (.spec.ts)."
+    value: ${{ steps.qa.outputs.spec-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Playwright Chromium
+      shell: bash
+      run: npx --yes playwright install chromium
+
+    - name: Run QA-Anything audit & synthesize Playwright specs
+      id: qa
+      shell: bash
+      run: |
+        echo "report-json=${{ inputs.out-dir }}/report.json" >> "$GITHUB_OUTPUT"
+        echo "spec-file=${{ inputs.out-dir }}/tests/qa-anything.spec.ts" >> "$GITHUB_OUTPUT"
+        EXTRA_FLAGS=()
+        if [ "${{ inputs.no-fuzz }}" = "true" ]; then
+          EXTRA_FLAGS+=(--no-fuzz)
+        fi
+        EXIT_CODE=0
+        npx --yes qa-anything "${{ inputs.url }}" -o "${{ inputs.out-dir }}" --max-pages "${{ inputs.max-pages }}" "${EXTRA_FLAGS[@]}" || EXIT_CODE=$?
+        if [ -f "${{ inputs.out-dir }}/report.json" ] && command -v python3 >/dev/null 2>&1 && [ -f "${{ github.action_path }}/python/qa_exporter.py" ]; then
+          python3 "${{ github.action_path }}/python/qa_exporter.py" "${{ inputs.out-dir }}/report.json" || true
+        fi
+        exit "$EXIT_CODE"
