@@ -43,7 +43,7 @@
   "devDependencies": {
     "@playwright/test": "~1.61.1",
     "@types/node": "^18.19.80",
-    "typescript": "^5.8.3"
+    "typescript": "^6.0.3"
   },
   "keywords": [
     "qa",
